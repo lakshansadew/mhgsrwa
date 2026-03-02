@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lakiya AI - Futuristic Video Generation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+    
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-tertiary: #1a1a25;
+            --fg-primary: #f0f0f5;
+            --fg-secondary: #8a8a9a;
+            --fg-muted: #5a5a6a;
+            --accent-cyan: #00d4ff;
+            --accent-cyan-dim: #00a8cc;
+            --accent-amber: #ff9500;
+            --accent-green: #00ff88;
+            --glass-bg: rgba(20, 20, 30, 0.6);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --card-bg: rgba(18, 18, 26, 0.8);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg-primary);
+            color: var(--fg-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+        
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+        }
+        
+        .glass-button {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.15), rgba(0, 212, 255, 0.05));
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            backdrop-filter: blur(10px);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .glass-button:hover {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.25), rgba(0, 212, 255, 0.1));
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.2);
+            transform: translateY(-2px);
+        }
+        
+        .generate-btn {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-cyan-dim));
+            color: var(--bg-primary);
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .generate-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s;
+        }
+        
+        .generate-btn:hover::before {
+            left: 100%;
+        }
+        
+        .generate-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 10px 40px rgba(0, 212, 255, 0.4);
+        }
+        
+        .generate-btn:active {
+            transform: scale(0.98);
+        }
+        
+        .input-glow:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.2), inset 0 0 20px rgba(0, 212, 255, 0.05);
+        }
+        
+        .option-card {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        
+        .option-card:hover {
+            background: rgba(0, 212, 255, 0.1);
+            border-color: rgba(0, 212, 255, 0.3);
+        }
+        
+        .option-card.selected {
+            background: rgba(0, 212, 255, 0.15);
+            border-color: var(--accent-cyan);
+        }
+        
+        .progress-ring {
+            transform: rotate(-90deg);
+        }
+        
+        .progress-ring-circle {
+            transition: stroke-dashoffset 0.5s ease;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(0, 212, 255, 0.3); }
+            50% { box-shadow: 0 0 40px rgba(0, 212, 255, 0.5); }
+        }
+        
+        @keyframes slide-up {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes fade-in {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .animate-slide-up {
+            animation: slide-up 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+        
+        .animate-fade-in {
+            animation: fade-in 0.4s ease forwards;
+        }
+        
+        .stagger-1 { animation-delay: 0.1s; }
+        .stagger-2 { animation-delay: 0.2s; }
+        .stagger-3 { animation-delay: 0.3s; }
+        .stagger-4 { animation-delay: 0.4s; }
+        
+        .typing-cursor::after {
+            content: '|';
+            animation: blink 1s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: var(--fg-muted);
+            border-radius: 3px;
+        }
+        
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+        
+        .modal-overlay {
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            animation: pulse-dot 2s infinite;
+        }
+        
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+        
+        .feature-icon {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.2), rgba(0, 212, 255, 0.05));
+            border: 1px solid rgba(0, 212, 255, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    
+    <!-- Main App Container -->
+    <div class="relative z-10 min-h-screen">
+        <!-- Header -->
+        <header class="fixed top-0 left-0 right-0 z-50 px-6 py-4 animate-fade-in">
+            <div class="max-w-7xl mx-auto flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-cyan-600 flex items-center justify-center">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-gray-900">
+                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                        </svg>
+                    </div>
+                    <span class="text-xl font-semibold tracking-tight">Lakiya AI</span>
+                </div>
+                
+                <nav class="hidden md:flex items-center gap-8">
+                    <a href="#" class="text-sm text-gray-400 hover:text-white transition-colors">Features</a>
+                    <a href="#" class="text-sm text-gray-400 hover:text-white transition-colors">Pricing</a>
+                    <a href="#" class="text-sm text-gray-400 hover:text-white transition-colors">Examples</a>
+                    <a href="#" class="text-sm text-gray-400 hover:text-white transition-colors">API</a>
+                </nav>
+                
+                <div class="flex items-center gap-3">
+                    <button id="signin-btn" class="glass-button px-5 py-2.5 rounded-xl text-sm font-medium text-cyan-400 hover:text-white">
+                        Sign In
+                    </button>
+                    <button class="generate-btn px-5 py-2.5 rounded-xl text-sm">
+                        Get Started
+                    </button>
+                </div>
+            </div>
+        </header>
+        
+        <!-- Hero Section -->
+        <main class="pt-32 pb-20 px-6">
+            <div class="max-w-4xl mx-auto text-center">
+                <div class="opacity-0 animate-slide-up stagger-1">
+                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-cyan-500/10 to-transparent border border-cyan-500/20 mb-6">
+                        <div class="status-dot bg-green-400"></div>
+                        <span class="text-sm text-gray-400">AI Engine v3.0 Online</span>
+                    </div>
+                </div>
+                
+                <h1 class="text-5xl md:text-7xl font-bold tracking-tight mb-6 opacity-0 animate-slide-up stagger-2">
+                    Transform Ideas Into
+                    <span class="block bg-gradient-to-r from-cyan-400 via-cyan-300 to-amber-400 bg-clip-text text-transparent">
+                        Cinematic Reality
+                    </span>
+                </h1>
+                
+                <p class="text-lg md:text-xl text-gray-400 max-w-2xl mx-auto mb-12 opacity-0 animate-slide-up stagger-3">
+                    Enter a simple prompt. Watch AI expand it into a full cinematic script, generate stunning visuals, add music, voice, and effects. Up to 10 minutes of HD video, automatically.
+                </p>
+                
+                <!-- Main Prompt Interface -->
+                <div class="glass-card p-8 opacity-0 animate-slide-up stagger-4">
+                    <div class="relative">
+                        <textarea 
+                            id="prompt-input"
+                            class="w-full bg-transparent text-lg text-white placeholder-gray-500 resize-none border-0 focus:ring-0 input-glow rounded-xl p-4 min-h-[120px]"
+                            placeholder="Describe your video... (e.g., 'A mysterious forest at dawn with ancient ruins')"
+                            rows="3"
+                        ></textarea>
+                        
+                        <div class="flex items-center justify-between mt-4 pt-4 border-t border-white/5">
+                            <div class="flex items-center gap-4">
+                                <button id="language-btn" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/5 transition-all">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                        <line x1="2" y1="12" x2="22" y2="12"></line>
+                                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                                    </svg>
+                                    <span id="selected-lang">English</span>
+                                </button>
+                                
+                                <button id="voice-btn" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/5 transition-all">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                                        <line x1="12" y1="19" x2="12" y2="23"></line>
+                                        <line x1="8" y1="23" x2="16" y2="23"></line>
+                                    </svg>
+                                    <span id="selected-voice">Female Voice</span>
+                                </button>
+                                
+                                <button id="duration-btn" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/5 transition-all">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                        <polyline points="12 6 12 12 16 14"></polyline>
+                                    </svg>
+                                    <span id="selected-duration">3 min</span>
+                                </button>
+                            </div>
+                            
+                            <button id="generate-btn" class="generate-btn px-8 py-3 rounded-xl text-base flex items-center gap-2">
+                                <span>Generate Magic</span>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M5 12h14M12 5l7 7-7 7"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+        
+        <!-- Features Grid -->
+        <section class="py-20 px-6">
+            <div class="max-w-6xl mx-auto">
+                <div class="grid md:grid-cols-3 gap-6">
+                    <div class="glass-card p-6 hover:border-cyan-500/30 transition-all group">
+                        <div class="feature-icon mb-4">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-cyan-400">
+                                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-semibold mb-2">Smart Script Expansion</h3>
+                        <p class="text-sm text-gray-400">AI automatically transforms short prompts into detailed cinematic scripts with scene descriptions and dialogue.</p>
+                    </div>
+                    
+                    <div class="glass-card p-6 hover:border-cyan-500/30 transition-all group">
+                        <div class="feature-icon mb-4">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-cyan-400">
+                                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                                <line x1="8" y1="21" x2="16" y2="21"></line>
+                                <line x1="12" y1="17" x2="12" y2="21"></line>
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-semibold mb-2">Cinematic Generation</h3>
+                        <p class="text-sm text-gray-400">Automatic scene creation with professional transitions, camera angles, and visual effects.</p>
+                    </div>
+                    
+                    <div class="glass-card p-6 hover:border-cyan-500/30 transition-all group">
+                        <div class="feature-icon mb-4">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-cyan-400">
+                                <path d="M9 18V5l12-2v13"></path>
+                                <circle cx="6" cy="18" r="3"></circle>
+                                <circle cx="18" cy="16" r="3"></circle>
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-semibold mb-2">Audio Sync</h3>
+                        <p class="text-sm text-gray-400">Emotional background music, sound effects, and AI voiceover all perfectly synchronized.</p>
+                    </div>
+                    
+                    <div class="glass-card p-6 hover:border-cyan-500/30 transition-all group">
+                        <div class="feature-icon mb-4">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-amber-400">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="2" y1="12" x2="22" y2="12"></line>
+                                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-semibold mb-2">Sinhala Support</h3>
+                        <p class="text-sm text-gray-400">Natural Sinhala AI voices, auto-generated subtitles, and full script understanding.</p>
+                    </div>
+                    
+                    <div class="glass-card p-6 hover:border-cyan-500/30 transition-all group">
+                        <div class="feature-icon mb-4">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-green-400">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-semibold mb-2">HD Export</h3>
+                        <p class="text-sm text-gray-400">Export in 720p or 1080p MP4, optimized for social media platforms.</p>
+                    </div>
+                    
+                    <div class="glass-card p-6 hover:border-cyan-500/30 transition-all group">
+                        <div class="feature-icon mb-4">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-purple-400">
+                                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-semibold mb-2">10-Minute Videos</h3>
+                        <p class="text-sm text-gray-400">Generate longer content with consistent quality throughout your entire video.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+    
+    <!-- Language Modal -->
+    <div id="language-modal" class="fixed inset-0 z-[100] hidden">
+        <div class="modal-overlay absolute inset-0" onclick="closeModal('language')"></div>
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
+            <div class="glass-card p-6 m-4">
+                <h3 class="text-lg font-semibold mb-4">Select Language</h3>
+                <div class="space-y-2 max-h-64 overflow-y-auto scrollbar-thin">
+                    <div class="option-card p-3 rounded-xl border border-white/10 selected" data-lang="English">
+                        <span class="font-medium">English</span>
+                        <span class="text-sm text-gray-500 ml-2">US / UK</span>
+                    </div>
+                    <div class="option-card p-3 rounded-xl border border-white/10" data-lang="Sinhala">
+                        <span class="font-medium">Sinhala</span>
+                        <span class="text-sm text-gray-500 ml-2">සිංහල</span>
+                    </div>
+                    <div class="option-card p-3 rounded-xl border border-white/10" data-lang="Spanish">
+                        <span class="font-medium">Spanish</span>
+                        <span class="text-sm text-gray-500 ml-2">Español</span>
+                    </div>
+                    <div class="option-card p-3 rounded-xl border border-white/10" data-lang="French">
+                        <span class="font-medium">French</span>
+                        <span class="text-sm text-gray-500 ml-2">Français</span>
+                    </div>
+                    <div class="option-card p-3 rounded-xl border border-white/10" data-lang="German">
+                        <span class="font-medium">German</span>
+                        <span class="text-sm text-gray-500 ml-2">Deutsch</span>
+                    </div>
+                    <div class="option-card p-3 rounded-xl border border-white/10" data-lang="Japanese">
+                        <span class="font-medium">Japanese</span>
+                        <span class="text-sm text-gray-500 ml-2">日本語</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Voice Modal -->
+    <div id="voice-modal" class="fixed inset-0 z-[100] hidden">
+        <div class="modal-overlay absolute inset-0" onclick="closeModal('voice')"></div>
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
+            <div class="glass-card p-6 m-4">
+                <h3 class="text-lg font-semibold mb-4">Select Voice</h3>
+                <div class="space-y-2">
+                    <div class="option-card p-4 rounded-xl border border-white/10 selected" data-voice="Female Voice">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-pink-500/20 flex items-center justify-center">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-pink-400">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>
+                            </div>
+                            <div>
+                                <span class="font-medium block">Female Voice</span>
+                                <span class="text-xs text-gray-500">Natural, warm tone</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="option-card p-4 rounded-xl border border-white/10" data-voice="Male Voice">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-blue-400">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>
+                            </div>
+                            <div>
+                                <span class="font-medium block">Male Voice</span>
+                                <span class="text-xs text-gray-500">Deep, professional tone</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="option-card p-4 rounded-xl border border-white/10" data-voice="Sinhala Female">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-amber-500/20 flex items-center justify-center">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-amber-400">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>
+                            </div>
+                            <div>
+                                <span class="font-medium block">Sinhala Female</span>
+                                <span class="text-xs text-gray-500">ස්වාභාවික සිංහල කටහඬ</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="option-card p-4 rounded-xl border border-white/10" data-voice="Sinhala Male">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-green-400">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>
+                            </div>
+                            <div>
+                                <span class="font-medium block">Sinhala Male</span>
+                                <span class="text-xs text-gray-500">ස්වාභාවික සිංහල පිරිමි කටහඬ</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Duration Modal -->
+    <div id="duration-modal" class="fixed inset-0 z-[100] hidden">
+        <div class="modal-overlay absolute inset-0" onclick="closeModal('duration')"></div>
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
+            <div class="glass-card p-6 m-4">
+                <h3 class="text-lg font-semibold mb-4">Video Duration</h3>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="option-card p-4 rounded-xl border border-white/10" data-duration="1 min">
+                        <span class="text-2xl font-bold block">1</span>
+                        <span class="text-sm text-gray-500">Minute</span>
+                    </div>
+                    <div class="option-card p-4 rounded-xl border border-white/10 selected" data-duration="3 min">
+                        <span class="text-2xl font-bold block">3</span>
+                        <span class="text-sm text-gray-500">Minutes</span>
+                    </div>
+                    <div class="option-card p-4 rounded-xl border border-white/10" data-duration="5 min">
+                        <span class="text-2xl font-bold block">5</span>
+                        <span class="text-sm text-gray-500">Minutes</span>
+                    </div>
+                    <div class="option-card p-4 rounded-xl border border-white/10" data-duration="10 min">
+                        <span class="text-2xl font-bold block">10</span>
+                        <span class="text-sm text-gray-500">Minutes</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Sign In Modal -->
+    <div id="signin-modal" class="fixed inset-0 z-[100] hidden">
+        <div class="modal-overlay absolute inset-0" onclick="closeModal('signin')"></div>
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
+            <div class="glass-card p-8 m-4">
+                <div class="text-center mb-6">
+                    <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-400 to-cyan-600 flex items-center justify-center mx-auto mb-4">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-gray-900">
+                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                        </svg>
+                    </div>
+                    <h3 class="text-2xl font-bold">Welcome to Lakiya AI</h3>
+                    <p class="text-gray-400 mt-2">Sign in to start creating amazing videos</p>
+                </div>
+                
+                <div class="space-y-4">
+                    <button class="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-white text-gray-900 font-medium hover:bg-gray-100 transition-colors">
+                        <svg width="20" height="20" viewBox="0 0 24 24">
+                            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                        </svg>
+                        Continue with Google
+                    </button>
+                    
+                    <button class="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-gray-800 text-white font-medium hover:bg-gray-700 transition-colors border border-gray-700">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+                        </svg>
+                        Continue with GitHub
+                    </button>
+                    
+                    <div class="relative my-6">
+                        <div class="absolute inset-0 flex items-center">
+                            <div class="w-full border-t border-gray-700"></div>
+                        </div>
+                        <div class="relative flex justify-center text-sm">
+                            <span class="px-2 bg-transparent text-gray-500">or continue with email</span>
+                        </div>
+                    </div>
+                    
+                    <input type="email" placeholder="Enter your email" class="w-full px-4 py-3 rounded-xl bg-gray-800/50 border border-gray-700 text-white placeholder-gray-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 outline-none transition-all">
+                    
+                    <button class="w-full generate-btn px-4 py-3 rounded-xl font-medium">
+                        Continue
+                    </button>
+                </div>
+                
+                <p class="text-xs text-gray-500 text-center mt-6">
+                    By continuing, you agree to our Terms of Service and Privacy Policy
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Generation Progress Modal -->
+    <div id="progress-modal" class="fixed inset-0 z-[100] hidden">
+        <div class="modal-overlay absolute inset-0"></div>
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg">
+            <div class="glass-card p-8 m-4">
+                <div class="text-center mb-8">
+                    <div class="relative inline-block mb-6">
+                        <svg class="progress-ring" width="120" height="120">
+                            <circle cx="60" cy="60" r="54" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="8"/>
+                            <circle id="progress-circle" class="progress-ring-circle" cx="60" cy="60" r="54" fill="none" stroke="url(#gradient)" stroke-width="8" stroke-linecap="round" stroke-dasharray="339.292" stroke-dashoffset="339.292"/>
+                            <defs>
+                                <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" stop-color="#00d4ff"/>
+                                    <stop offset="100%" stop-color="#ff9500"/>
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                        <div class="absolute inset-0 flex items-center justify-center">
+                            <span id="progress-percent" class="text-2xl font-bold">0%</span>
+                        </div>
+                    </div>
+                    <h3 id="progress-title" class="text-xl font-semibold mb-2">Analyzing your prompt...</h3>
+                    <p id="progress-subtitle" class="text-gray-400 text-sm">AI is understanding your creative vision</p>
+                </div>
+                
+                <div class="space-y-3">
+                    <div class="flex items-center gap-3 p-3 rounded-xl bg-white/5" id="step-1">
+                        <div class="w-8 h-8 rounded-lg bg-cyan-500/20 flex items-center justify-center">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-cyan-400">
+                                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+                            </svg>
+                        </div>
+                        <div class="flex-1">
+                            <span class="text-sm font-medium">Script Expansion</span>
+                            <div class="h-1 bg-gray-800 rounded-full mt-1 overflow-hidden">
+                                <div id="step-1-bar" class="h-full bg-cyan-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center gap-3 p-3 rounded-xl bg-white/5" id="step-2">
+                        <div class="w-8 h-8 rounded-lg bg-gray-700/50 flex items-center justify-center">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-gray-500">
+                                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                                <line x1="8" y1="21" x2="16" y2="21"></line>
+                                <line x1="12" y1="17" x2="12" y2="21"></line>
+                            </svg>
+                        </div>
+                        <div class="flex-1">
+                            <span class="text-sm font-medium text-gray-500">Scene Generation</span>
+                            <div class="h-1 bg-gray-800 rounded-full mt-1 overflow-hidden">
+                                <div id="step-2-bar" class="h-full bg-cyan-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center gap-3 p-3 rounded-xl bg-white/5" id="step-3">
+                        <div class="w-8 h-8 rounded-lg bg-gray-700/50 flex items-center justify-center">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-gray-500">
+                                <path d="M9 18V5l12-2v13"></path>
+                                <circle cx="6" cy="18" r="3"></circle>
+                                <circle cx="18" cy="16" r="3"></circle>
+                            </svg>
+                        </div>
+                        <div class="flex-1">
+                            <span class="text-sm font-medium text-gray-500">Audio & Voice</span>
+                            <div class="h-1 bg-gray-800 rounded-full mt-1 overflow-hidden">
+                                <div id="step-3-bar" class="h-full bg-cyan-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center gap-3 p-3 rounded-xl bg-white/5" id="step-4">
+                        <div class="w-8 h-8 rounded-lg bg-gray-700/50 flex items-center justify-center">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-gray-500">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                        </div>
+                        <div class="flex-1">
+                            <span class="text-sm font-medium text-gray-500">Final Rendering</span>
+                            <div class="h-1 bg-gray-800 rounded-full mt-1 overflow-hidden">
+                                <div id="step-4-bar" class="h-full bg-cyan-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <button id="cancel-generation" class="w-full mt-6 py-3 rounded-xl border border-gray-700 text-gray-400 hover:text-white hover:border-gray-600 transition-colors">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Export Modal -->
+    <div id="export-modal" class="fixed inset-0 z-[100] hidden">
+        <div class="modal-overlay absolute inset-0" onclick="closeModal('export')"></div>
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg">
+            <div class="glass-card p-8 m-4">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-xl font-semibold">Export Video</h3>
+                    <button onclick="closeModal('export')" class="p-2 rounded-lg hover:bg-white/10 transition-colors">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-gray-400">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+                
+                <div class="aspect-video bg-gray-900 rounded-xl overflow-hidden mb-6">
+                    <div id="video-preview" class="w-full h-full bg-gradient-to-br from-cyan-900/30 to-amber-900/30 flex items-center justify-center">
+                        <div class="text-center">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="text-gray-600 mx-auto mb-2">
+                                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                            </svg>
+                            <span class="text-gray-500 text-sm">Video Preview</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="option-card p-4 rounded-xl border border-white/10 selected" data-quality="1080p">
+                        <span class="font-semibold block">1080p HD</span>
+                        <span class="text-xs text-gray-500">Best Quality</span>
+                    </div>
+                    <div class="option-card p-4 rounded-xl border border-white/10" data-quality="720p">
+                        <span class="font-semibold block">720p</span>
+                        <span class="text-xs text-gray-500">Smaller Size</span>
+                    </div>
+                </div>
+                
+                <div class="space-y-2 mb-6">
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-white/5">
+                        <span class="text-sm text-gray-400">Format</span>
+                        <span class="text-sm font-medium">MP4</span>
+                    </div>
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-white/5">
+                        <span class="text-sm text-gray-400">Duration</span>
+                        <span class="text-sm font-medium" id="export-duration">3:00</span>
+                    </div>
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-white/5">
+                        <span class="text-sm text-gray-400">Estimated Size</span>
+                        <span class="text-sm font-medium" id="export-size">~120 MB</span>
+                    </div>
+                </div>
+                
+                <button class="w-full generate-btn px-4 py-3 rounded-xl font-medium flex items-center justify-center gap-2">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    Download Video
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        
+        // Initialize variables
+        let scene, camera, renderer, particles, particleSystem;
+        let mouseX = 0, mouseY = 0;
+        let targetMouseX = 0, targetMouseY = 0;
+        const clock = new THREE.Clock();
+        
+        // State management
+        const state = {
+            language: 'English',
+            voice: 'Female Voice',
+            duration: '3 min',
+            isGenerating: false
+        };
+        
+        // Initialize Three.js background
+        function initThreeJS() {
+            const container = document.getElementById('canvas-container');
+            
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x0a0a0f, 0.0008);
+            
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 1, 3000);
+            camera.position.z = 1000;
+            
+            renderer = new THREE.WebGLRenderer({ 
+                antialias: true, 
+                alpha: true,
+                powerPreference: "high-performance"
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+            
+            // Create particle system
+            createParticles();
+            
+            // Create floating geometric shapes
+            createFloatingShapes();
+            
+            // Event listeners
+            document.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('resize', onWindowResize);
+            
+            animate();
+        }
+        
+        function createParticles() {
+            const particleCount = 2000;
+            const positions = new Float32Array(particleCount * 3);
+            const colors = new Float32Array(particleCount * 3);
+            const sizes = new Float32Array(particleCount);
+            
+            const colorPalette = [
+                new THREE.Color(0x00d4ff), // Cyan
+                new THREE.Color(0xff9500), // Amber
+                new THREE.Color(0x00ff88), // Green
+                new THREE.Color(0xffffff)  // White
+            ];
+            
+            for (let i = 0; i < particleCount; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 2000;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * 2000;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 2000;
+                
+                const color = colorPalette[Math.floor(Math.random() * colorPalette.length)];
+                colors[i * 3] = color.r;
+                colors[i * 3 + 1] = color.g;
+                colors[i * 3 + 2] = color.b;
+                
+                sizes[i] = Math.random() * 3 + 1;
+            }
+            
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+            geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+            
+            const material = new THREE.ShaderMaterial({
+                uniforms: {
+                    uTime: { value: 0 },
+                    uPixelRatio: { value: renderer.getPixelRatio() }
+                },
+                vertexShader: `
+                    attribute vec3 aColor;
+                    attribute float aSize;
+                    varying vec3 vColor;
+                    uniform float uTime;
+                    uniform float uPixelRatio;
+                    
+                    void main() {
+                        vColor = aColor;
+                        vec3 pos = position;
+                        pos.y += sin(uTime * 0.5 + position.x * 0.01) * 20.0;
+                        pos.x += cos(uTime * 0.3 + position.z * 0.01) * 20.0;
+                        
+                        vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                        gl_PointSize = aSize * uPixelRatio * (300.0 / -mvPosition.z);
+                        gl_Position = projectionMatrix * mvPosition;
+                    }
+                `,
+                fragmentShader: `
+                    varying vec3 vColor;
+                    
+                    void main() {
+                        float dist = length(gl_PointCoord - vec2(0.5));
+                        if (dist > 0.5) discard;
+                        
+                        float alpha = 1.0 - smoothstep(0.3, 0.5, dist);
+                        gl_FragColor = vec4(vColor, alpha * 0.8);
+                    }
+                `,
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            
+            particleSystem = new THREE.Points(geometry, material);
+            scene.add(particleSystem);
+        }
+        
+        function createFloatingShapes() {
+            const shapes = [];
+            const geometries = [
+                new THREE.IcosahedronGeometry(30, 0),
+                new THREE.OctahedronGeometry(25, 0),
+                new THREE.TetrahedronGeometry(20, 0)
+            ];
+            
+            for (let i = 0; i < 15; i++) {
+                const geometry = geometries[Math.floor(Math.random() * geometries.length)];
+                const material = new THREE.MeshBasicMaterial({
+                    color: i % 2 === 0 ? 0x00d4ff : 0xff9500,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.15
+                });
+                
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.position.set(
+                    (Math.random() - 0.5) * 1500,
+                    (Math.random() - 0.5) * 1500,
+                    (Math.random() - 0.5) * 1000
+                );
+                mesh.rotation.set(
+                    Math.random() * Math.PI,
+                    Math.random() * Math.PI,
+                    Math.random() * Math.PI
+                );
+                
+                mesh.userData = {
+                    rotationSpeed: {
+                        x: (Math.random() - 0.5) * 0.01,
+                        y: (Math.random() - 0.5) * 0.01,
+                        z: (Math.random() - 0.5) * 0.01
+                    },
+                    floatSpeed: Math.random() * 0.5 + 0.2,
+                    floatOffset: Math.random() * Math.PI * 2
+                };
+                
+                scene.add(mesh);
+                shapes.push(mesh);
+            }
+            
+            window.floatingShapes = shapes;
+        }
+        
+        function onMouseMove(event) {
+            targetMouseX = (event.clientX - window.innerWidth / 2) * 0.5;
+            targetMouseY = (event.clientY - window.innerHeight / 2) * 0.5;
+        }
+        
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const time = clock.getElapsedTime();
+            
+            // Smooth mouse follow
+            mouseX += (targetMouseX - mouseX) * 0.05;
+            mouseY += (targetMouseY - mouseY) * 0.05;
+            
+            // Update camera position
+            camera.position.x += (mouseX * 0.5 - camera.position.x) * 0.02;
+            camera.position.y += (-mouseY * 0.5 - camera.position.y) * 0.02;
+            camera.lookAt(scene.position);
+            
+            // Update particle shader time
+            if (particleSystem && particleSystem.material.uniforms) {
+                particleSystem.material.uniforms.uTime.value = time;
+            }
+            
+            // Animate floating shapes
+            if (window.floatingShapes) {
+                window.floatingShapes.forEach(shape => {
+                    shape.rotation.x += shape.userData.rotationSpeed.x;
+                    shape.rotation.y += shape.userData.rotationSpeed.y;
+                    shape.rotation.z += shape.userData.rotationSpeed.z;
+                    shape.position.y += Math.sin(time * shape.userData.floatSpeed + shape.userData.floatOffset) * 0.3;
+                });
+            }
+            
+            renderer.render(scene, camera);
+        }
+        
+        // Initialize when DOM is ready
+        document.addEventListener('DOMContentLoaded', initThreeJS);
+        
+        // Expose functions to global scope for HTML onclick handlers
+        window.closeModal = function(type) {
+            document.getElementById(`${type}-modal`).classList.add('hidden');
+        };
+        
+        window.openModal = function(type) {
+            document.getElementById(`${type}-modal`).classList.remove('hidden');
+        };
+        
+        // Setup event listeners after DOM is ready
+        document.addEventListener('DOMContentLoaded', () => {
+            // Language modal
+            const languageBtn = document.getElementById('language-btn');
+            const languageModal = document.getElementById('language-modal');
+            
+            languageBtn.addEventListener('click', () => {
+                languageModal.classList.remove('hidden');
+            });
+            
+            languageModal.querySelectorAll('.option-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    languageModal.querySelectorAll('.option-card').forEach(c => c.classList.remove('selected'));
+                    card.classList.add('selected');
+                    state.language = card.dataset.lang;
+                    document.getElementById('selected-lang').textContent = card.dataset.lang;
+                    languageModal.classList.add('hidden');
+                });
+            });
+            
+            // Voice modal
+            const voiceBtn = document.getElementById('voice-btn');
+            const voiceModal = document.getElementById('voice-modal');
+            
+            voiceBtn.addEventListener('click', () => {
+                voiceModal.classList.remove('hidden');
+            });
+            
+            voiceModal.querySelectorAll('.option-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    voiceModal.querySelectorAll('.option-card').forEach(c => c.classList.remove('selected'));
+                    card.classList.add('selected');
+                    state.voice = card.dataset.voice;
+                    document.getElementById('selected-voice').textContent = card.dataset.voice;
+                    voiceModal.classList.add('hidden');
+                });
+            });
+            
+            // Duration modal
+            const durationBtn = document.getElementById('duration-btn');
+            const durationModal = document.getElementById('duration-modal');
+            
+            durationBtn.addEventListener('click', () => {
+                durationModal.classList.remove('hidden');
+            });
+            
+            durationModal.querySelectorAll('.option-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    durationModal.querySelectorAll('.option-card').forEach(c => c.classList.remove('selected'));
+                    card.classList.add('selected');
+                    state.duration = card.dataset.duration;
+                    document.getElementById('selected-duration').textContent = card.dataset.duration;
+                    durationModal.classList.add('hidden');
+                });
+            });
+            
+            // Sign in modal
+            const signinBtn = document.getElementById('signin-btn');
+            const signinModal = document.getElementById('signin-modal');
+            
+            signinBtn.addEventListener('click', () => {
+                signinModal.classList.remove('hidden');
+            });
+            
+            // Generate button
+            const generateBtn = document.getElementById('generate-btn');
+            const promptInput = document.getElementById('prompt-input');
+            const progressModal = document.getElementById('progress-modal');
+            
+            generateBtn.addEventListener('click', () => {
+                const prompt = promptInput.value.trim();
+                if (!prompt) {
+                    promptInput.focus();
+                    promptInput.classList.add('border-red-500');
+                    setTimeout(() => promptInput.classList.remove('border-red-500'), 2000);
+                    return;
+                }
+                
+                startGeneration();
+            });
+            
+            // Quality selection in export modal
+            const exportModal = document.getElementById('export-modal');
+            exportModal.querySelectorAll('.option-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    exportModal.querySelectorAll('.option-card').forEach(c => c.classList.remove('selected'));
+                    card.classList.add('selected');
+                });
+            });
+            
+            // Cancel generation
+            document.getElementById('cancel-generation').addEventListener('click', () => {
+                state.isGenerating = false;
+                progressModal.classList.add('hidden');
+                resetProgress();
+            });
+            
+            // Close modals on escape key
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    document.querySelectorAll('[id$="-modal"]').forEach(modal => {
+                        if (!modal.classList.contains('hidden') && modal.id !== 'progress-modal') {
+                            modal.classList.add('hidden');
+                        }
+                    });
+                }
+            });
+        });
+        
+        // Generation simulation
+        function startGeneration() {
+            state.isGenerating = true;
+            const progressModal = document.getElementById('progress-modal');
+            progressModal.classList.remove('hidden');
+            
+            const steps = [
+                { title: 'Analyzing your prompt...', subtitle: 'AI is understanding your creative vision', step: 1 },
+                { title: 'Expanding script...', subtitle: 'Creating detailed scene descriptions', step: 1 },
+                { title: 'Generating scenes...', subtitle: 'Building visual compositions', step: 2 },
+                { title: 'Adding transitions...', subtitle: 'Creating smooth scene flow', step: 2 },
+                { title: 'Composing audio...', subtitle: 'Matching emotional background music', step: 3 },
+                { title: 'Generating voiceover...', subtitle: 'Synthesizing natural speech', step: 3 },
+                { title: 'Final rendering...', subtitle: 'Compiling HD video', step: 4 },
+                { title: 'Almost done...', subtitle: 'Final touches and optimization', step: 4 }
+            ];
+            
+            let currentStep = 0;
+            let progress = 0;
+            const progressCircle = document.getElementById('progress-circle');
+            const progressPercent = document.getElementById('progress-percent');
+            const progressTitle = document.getElementById('progress-title');
+            const progressSubtitle = document.getElementById('progress-subtitle');
+            
+            const circumference = 339.292;
+            
+            const interval = setInterval(() => {
+                if (!state.isGenerating) {
+                    clearInterval(interval);
+                    return;
+                }
+                
+                progress += Math.random() * 3 + 1;
+                
+                if (progress > 100) progress = 100;
+                
+                // Update progress circle
+                const offset = circumference - (progress / 100) * circumference;
+                progressCircle.style.strokeDashoffset = Math.max(0, offset);
+                progressPercent.textContent = `${Math.round(progress)}%`;
+                
+                // Update step indicators
+                const stepIndex = Math.floor(progress / 12.5);
+                if (stepIndex < steps.length) {
+                    const current = steps[stepIndex];
+                    progressTitle.textContent = current.title;
+                    progressSubtitle.textContent = current.subtitle;
+                    
+                    // Update step bars
+                    for (let i = 1; i <= 4; i++) {
+                        const stepBar = document.getElementById(`step-${i}-bar`);
+                        const stepElement = document.getElementById(`step-${i}`);
+                        const icon = stepElement.querySelector('.w-8');
+                        const text = stepElement.querySelector('span');
+                        
+                        if (i < current.step) {
+                            stepBar.style.width = '100%';
+                            icon.classList.remove('bg-gray-700/50');
+                            icon.classList.add('bg-green-500/20');
+                            icon.querySelector('svg').classList.remove('text-gray-500');
+                            icon.querySelector('svg').classList.add('text-green-400');
+                            text.classList.remove('text-gray-500');
+                        } else if (i === current.step) {
+                            const stepProgress = ((progress % 25) / 25) * 100;
+                            stepBar.style.width = `${stepProgress}%`;
+                            icon.classList.remove('bg-gray-700/50');
+                            icon.classList.add('bg-cyan-500/20');
+                            icon.querySelector('svg').classList.remove('text-gray-500');
+                            icon.querySelector('svg').classList.add('text-cyan-400');
+                            text.classList.remove('text-gray-500');
+                        }
+                    }
+                }
+                
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        progressModal.classList.add('hidden');
+                        resetProgress();
+                        document.getElementById('export-modal').classList.remove('hidden');
+                    }, 500);
+                }
+            }, 100);
+        }
+        
+        function resetProgress() {
+            const progressCircle = document.getElementById('progress-circle');
+            const progressPercent = document.getElementById('progress-percent');
+            const progressTitle = document.getElementById('progress-title');
+            const progressSubtitle = document.getElementById('progress-subtitle');
+            
+            progressCircle.style.strokeDashoffset = '339.292';
+            progressPercent.textContent = '0%';
+            progressTitle.textContent = 'Analyzing your prompt...';
+            progressSubtitle.textContent = 'AI is understanding your creative vision';
+            
+            for (let i = 1; i <= 4; i++) {
+                const stepBar = document.getElementById(`step-${i}-bar`);
+                const stepElement = document.getElementById(`step-${i}`);
+                const icon = stepElement.querySelector('.w-8');
+                const text = stepElement.querySelector('span');
+                
+                stepBar.style.width = '0%';
+                
+                if (i > 1) {
+                    icon.classList.remove('bg-cyan-500/20', 'bg-green-500/20');
+                    icon.classList.add('bg-gray-700/50');
+                    icon.querySelector('svg').classList.remove('text-cyan-400', 'text-green-400');
+                    icon.querySelector('svg').classList.add('text-gray-500');
+                    text.classList.add('text-gray-500');
+                } else {
+                    icon.classList.remove('bg-green-500/20');
+                    icon.classList.add('bg-cyan-500/20');
+                    icon.querySelector('svg').classList.remove('text-green-400');
+                    icon.querySelector('svg').classList.add('text-cyan-400');
+                    text.classList.remove('text-gray-500');
+                }
+            }
+        }
+    </script>
+</body>
+</html>
